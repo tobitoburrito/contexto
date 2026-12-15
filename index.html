@@ -807,6 +807,17 @@ body.kb.bz #bzstreak{ display:none; }
 .syncbox strong{ font-family:var(--head); font-size:16px; }
 .ghin{ display:block; width:100%; font:inherit; font-size:16px; padding:10px 12px; margin:4px 0 10px; border:2px solid var(--edge); border-radius:10px; background:var(--soft); color:var(--ink); }
 
+.sn-ph{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; aspect-ratio:4/3; border:2px dashed var(--edge); border-radius:12px; background:var(--soft); color:var(--muted); font-weight:700; font-size:11px; text-align:center; padding:4px; }
+.sn-ph small{ font-weight:400; font-size:10px; opacity:.8; }
+.sn-ph.big{ font-size:17px; margin:4px 0 10px; } .sn-ph.big small{ font-size:13px; }
+.sn-img{ width:100%; aspect-ratio:4/3; object-fit:cover; border:2px solid var(--edge); border-radius:12px; display:block; }
+.sn-img.big{ margin:4px 0 10px; }
+.sn-thumbs{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:8px 0 4px; grid-column:1/-1; }
+.sn-thumbs .sn-ph small{ display:none; }
+.sn-de{ font-family:var(--head); font-size:26px; font-weight:800; text-align:center; margin:0 0 12px; line-height:1.15; }
+.sn-card .sn-ph.big, .sn-card .sn-img.big{ width:min(100%,380px); max-height:40vh; margin-left:auto; margin-right:auto; }
+.pmode.main:disabled{ opacity:.45; }
+
 @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
 </style>
 </head>
@@ -821,6 +832,7 @@ body.kb.bz #bzstreak{ display:none; }
       <button role="tab" id="tab-s" aria-selected="true">Studio</button>
       <button role="tab" id="tab-w" aria-selected="false">Lexikon</button>
       <button role="tab" id="tab-n" aria-selected="false">Remix</button>
+      <button role="tab" id="tab-i" aria-selected="false">Snap</button>
       <button role="tab" id="tab-k" aria-selected="false">Dojo</button>
       <button role="tab" id="tab-b" aria-selected="false">Turbo</button>
       <button role="tab" id="tab-e" aria-selected="false">Sticker</button>
@@ -1123,7 +1135,7 @@ const IS_PWA=true;
    "f:id" markiert, "x:id" ausgenommen, "e:id" Fehlschreibweisen). Ohne Zeitstempel gewinnt die Karte mit mehr Antworten. */
 function touch(k){ (state.mt||(state.mt={}))[k]=Date.now(); }
 function stNorm(s){
-  const d={cards:{},chats:{},notes:{},flags:{},errs:{},trained:{},exempt:{},hist:{},ms:{},games:{},cloze:{},xw:{},sk:{},blitz:{},settings:{typing:true},mt:{},updated:0};
+  const d={cards:{},chats:{},notes:{},flags:{},errs:{},trained:{},exempt:{},hist:{},ms:{},games:{},cloze:{},xw:{},sk:{},blitz:{},settings:{typing:true},mt:{},snap:{},updated:0};
   const o=Object.assign(d,s||{});
   for(const k of Object.keys(d)) if(o[k]==null) o[k]=d[k];
   return o;
@@ -1155,6 +1167,7 @@ function mergeStates(A,B){
   };
   const cnt=c=>((c&&c.r)||0)+((c&&c.w)||0);
   out.cards=pick("cards","c:",(a,b)=>cnt(a)!==cnt(b)?(cnt(a)>cnt(b)?a:b):((a.d||0)>=(b.d||0)?a:b));
+  out.snap=pick("snap","s:",(a,b)=>cnt(a)!==cnt(b)?(cnt(a)>cnt(b)?a:b):((a.d||0)>=(b.d||0)?a:b));
   out.notes=pick("notes","n:");
   out.flags=pick("flags","f:");
   out.exempt=pick("exempt","x:");
@@ -1572,17 +1585,18 @@ const canSpeak="speechSynthesis" in window;
 
 /* ---------- views ---------- */
 let view={name:"home"};
-function setTab(t){ for(const k of ["s","w","n","k","b","e"]) $("#tab-"+k).setAttribute("aria-selected",t===k); }
+function setTab(t){ for(const k of ["s","w","n","i","k","b","e"]) $("#tab-"+k).setAttribute("aria-selected",t===k); }
 $("#tab-s").onclick=()=>{ view={name:"home"}; render(); };
 $("#tab-w").onclick=()=>{ view={name:"words",pack:"all",filter:"all"}; render(); };
 $("#tab-e").onclick=()=>{ view={name:"progress"}; render(); };
 $("#tab-n").onclick=()=>{ NS=null; view={name:"neu"}; render(); };
+$("#tab-i").onclick=()=>{ SQ=null; view={name:"snap"}; render(); };
 $("#tab-k").onclick=()=>{ SK=null; view={name:"sorgen"}; render(); };
 $("#tab-b").onclick=()=>{ if(BZ){ cancelAnimationFrame(BZ.timer); BZ=null; } view={name:"blitz"}; render(); };
 function render(){
   if(typeof speechSynthesis!=="undefined") try{ speechSynthesis.cancel(); }catch(e){}
-  ({home:renderHome,practice:renderPractice,words:renderWords,tough:renderTough,toughs:renderToughs,cloze:renderCloze,xword:renderXword,clozes:renderClozeList,xwords:renderXwList,sorgen:renderSorgen,blitz:renderBlitz,mem:renderMem,zu:renderZu,dt:renderDt,neu:renderNeu,ns:renderNs,chats:renderChats,chat:renderChat,progress:renderProgress}[view.name])();
-  if(view.name!=="practice"&&view.name!=="ns") document.body.classList.remove("pr");
+  ({home:renderHome,practice:renderPractice,words:renderWords,tough:renderTough,toughs:renderToughs,cloze:renderCloze,xword:renderXword,clozes:renderClozeList,xwords:renderXwList,sorgen:renderSorgen,blitz:renderBlitz,mem:renderMem,zu:renderZu,dt:renderDt,neu:renderNeu,snap:renderSnap,snapq:renderSnapQ,ns:renderNs,chats:renderChats,chat:renderChat,progress:renderProgress}[view.name])();
+  if(view.name!=="practice"&&view.name!=="ns"&&view.name!=="snapq") document.body.classList.remove("pr");
   if(view.name!=="xword") document.body.classList.remove("xw");
   if(view.name!=="cloze") document.body.classList.remove("czopen","czv");
   if(!(view.name==="tough"&&T&&T.phase===0)&&!(view.name==="sorgen"&&SK&&SK.playing)) document.body.classList.remove("ts");
@@ -1616,7 +1630,7 @@ function renderHome(){
       <div class="meta">Paket ${p.i+1} · ${tot} Wörter${st.s?` · ${st.s} sicher`:""}${st.d?` · ${st.d} fällig`:""} · <button class="linkbtn wl" data-p="${p.i}">Wörter &amp; Stufen</button></div></div>
       <div class="bar" aria-hidden="true"><i class="s" style="width:${st.s/tot*100}%"></i><i class="l" style="width:${st.l/tot*100}%"></i></div>
       <div class="pmodes">
-        <button class="pmode main go" data-p="${p.i}">${isNew?"Starten":"Üben"}</button>
+        <button class="pmode main go" data-p="${p.i}" ${!st.n&&!st.d?"disabled":""}>${st.n?"Starten":`Wiederholen${st.d?` <span class="pm">${st.d}</span>`:""}`}</button>
         ${hasCz?`<button class="pmode pcz ${czState(p.i)}" data-p="${p.i}">Lücken</button>`:""}
         ${p.kind!=="r"?`<button class="pmode pxw ${xwState(p.i)}" data-p="${p.i}">Rätsel${(state.xw[p.i]||{}).n?` <span class="pm">${state.xw[p.i].n}×</span>`:""}</button>`:""}
         ${ch?`<button class="pmode pch ${chState(ch)}" data-c="${ch.id}">Chat</button>`:""}
@@ -3170,6 +3184,107 @@ function nsDone(){
   $("#nsagain").onclick=()=>nsStart(pi); $("#nsback").onclick=()=>{ NS=null; view={name:"neu"}; render(); };
 }
 
+/* ---------- Snap: Bilder-Vokabeln – eigener Bereich, eigener Lernstand (state.snap), fließt nirgends sonst ein ---------- */
+const SNAP = [{"name": "Unterwegs & Verkehr", "items": [{"id": "sn0", "es": "subir", "de": "einsteigen"}, {"id": "sn1", "es": "bajar", "de": "aussteigen"}, {"id": "sn2", "es": "comprar un boleto", "de": "ein Ticket kaufen"}, {"id": "sn3", "es": "esperar el bus", "de": "auf den Bus warten"}, {"id": "sn4", "es": "manejar / conducir", "de": "Auto fahren"}, {"id": "sn5", "es": "estacionar", "de": "parken"}, {"id": "sn6", "es": "escanear un pase", "de": "einen Pass scannen"}, {"id": "sn7", "es": "viajar al trabajo", "de": "zur Arbeit pendeln"}]}, {"name": "Mit den Händen", "items": [{"id": "sn8", "es": "agarrar", "de": "greifen, packen"}, {"id": "sn9", "es": "soltar", "de": "loslassen"}, {"id": "sn10", "es": "lanzar", "de": "werfen"}, {"id": "sn11", "es": "colocar", "de": "hinstellen, platzieren"}, {"id": "sn12", "es": "mover", "de": "bewegen, verschieben"}, {"id": "sn13", "es": "voltear", "de": "umdrehen, wenden"}, {"id": "sn14", "es": "apilar", "de": "stapeln"}, {"id": "sn15", "es": "romper", "de": "zerbrechen, kaputt machen"}]}, {"name": "Körper: Beine & Hüfte", "items": [{"id": "sn16", "es": "las nalgas", "de": "Po, Pobacken"}, {"id": "sn17", "es": "el muslo", "de": "Oberschenkel"}, {"id": "sn18", "es": "la cadera", "de": "Hüfte"}, {"id": "sn19", "es": "la pantorrilla", "de": "Wade"}, {"id": "sn20", "es": "el talón", "de": "Ferse"}, {"id": "sn21", "es": "el tobillo", "de": "Knöchel"}, {"id": "sn22", "es": "la rodilla", "de": "Knie"}, {"id": "sn23", "es": "la ingle", "de": "Leiste"}]}, {"name": "Unterwäsche & Socken", "items": [{"id": "sn24", "es": "los calzoncillos", "de": "Unterhose (Herren), Boxershorts"}, {"id": "sn25", "es": "el calzón / las bragas", "de": "Slip, Unterhose (Damen)"}, {"id": "sn26", "es": "la tanga", "de": "Tanga"}, {"id": "sn27", "es": "el brasier / el sostén / el sujetador", "de": "BH"}, {"id": "sn28", "es": "las medias / los calcetines", "de": "Socken"}, {"id": "sn29", "es": "las pantimedias", "de": "Strumpfhose"}, {"id": "sn30", "es": "el corsé", "de": "Korsett"}, {"id": "sn31", "es": "la camiseta interior", "de": "Unterhemd"}]}, {"name": "In der Wüste", "items": [{"id": "sn32", "es": "el desierto", "de": "Wüste"}, {"id": "sn33", "es": "la duna de arena", "de": "Sanddüne"}, {"id": "sn34", "es": "la arena", "de": "Sand"}, {"id": "sn35", "es": "el camello", "de": "Kamel"}, {"id": "sn36", "es": "el oasis", "de": "Oase"}, {"id": "sn37", "es": "el sol", "de": "Sonne"}, {"id": "sn38", "es": "el cactus", "de": "Kaktus"}, {"id": "sn39", "es": "el espejismo", "de": "Fata Morgana"}]}, {"name": "Passiv: es … / fue …", "items": [{"id": "sn40", "es": "es hecho", "de": "wird gemacht, wird hergestellt"}, {"id": "sn41", "es": "fue construido", "de": "wurde gebaut"}, {"id": "sn42", "es": "es conocido", "de": "ist bekannt"}, {"id": "sn43", "es": "fue escrito", "de": "wurde geschrieben"}, {"id": "sn44", "es": "es usado", "de": "wird benutzt"}, {"id": "sn45", "es": "fue creado", "de": "wurde erschaffen"}, {"id": "sn46", "es": "es llamado", "de": "wird genannt"}, {"id": "sn47", "es": "fue terminado", "de": "wurde fertiggestellt"}]}, {"name": "Ohne … (sin)", "items": [{"id": "sn48", "es": "sin leche", "de": "ohne Milch"}, {"id": "sn49", "es": "sin azúcar", "de": "ohne Zucker, zuckerfrei"}, {"id": "sn50", "es": "sin hogar", "de": "obdachlos"}, {"id": "sn51", "es": "sin hielo", "de": "ohne Eis"}, {"id": "sn52", "es": "sin ofender", "de": "nichts für ungut"}, {"id": "sn53", "es": "sin miedo", "de": "furchtlos, ohne Angst"}, {"id": "sn54", "es": "sin batería", "de": "Akku leer"}, {"id": "sn55", "es": "sin gasolina", "de": "kein Benzin mehr"}]}, {"name": "Im Supermarkt", "items": [{"id": "sn56", "es": "escoger", "de": "auswählen, aussuchen"}, {"id": "sn57", "es": "pagar", "de": "bezahlen"}, {"id": "sn58", "es": "comparar", "de": "vergleichen"}, {"id": "sn59", "es": "empacar", "de": "einpacken"}, {"id": "sn60", "es": "escanear", "de": "scannen"}, {"id": "sn61", "es": "devolver", "de": "zurückgeben"}, {"id": "sn62", "es": "empujar el carrito", "de": "den Einkaufswagen schieben"}, {"id": "sn63", "es": "revisar el recibo", "de": "den Kassenbon prüfen"}]}, {"name": "Wetter", "items": [{"id": "sn64", "es": "soleado", "de": "sonnig"}, {"id": "sn65", "es": "nevado", "de": "verschneit"}, {"id": "sn66", "es": "lluvioso", "de": "regnerisch"}, {"id": "sn67", "es": "nublado", "de": "bewölkt"}, {"id": "sn68", "es": "tormentoso", "de": "stürmisch, gewittrig"}, {"id": "sn69", "es": "ventoso", "de": "windig"}, {"id": "sn70", "es": "frío", "de": "kalt"}, {"id": "sn71", "es": "caluroso", "de": "heiß"}]}, {"name": "Kurze Sätze unterwegs", "items": [{"id": "sn72", "es": "¿Dónde estás?", "de": "Wo bist du?"}, {"id": "sn73", "es": "Aquí estoy.", "de": "Ich bin hier."}, {"id": "sn74", "es": "Ven conmigo.", "de": "Komm mit mir."}, {"id": "sn75", "es": "Espérame aquí.", "de": "Warte hier auf mich."}, {"id": "sn76", "es": "No tengo tiempo.", "de": "Ich habe keine Zeit."}, {"id": "sn77", "es": "Estoy listo.", "de": "Ich bin bereit."}, {"id": "sn78", "es": "Nos vemos luego.", "de": "Bis später."}]}, {"name": "In der Küche", "items": [{"id": "sn79", "es": "triturar", "de": "zerkleinern, zerstoßen"}, {"id": "sn80", "es": "picar finamente", "de": "fein hacken"}, {"id": "sn81", "es": "estirar la masa", "de": "den Teig ausrollen"}, {"id": "sn82", "es": "batir", "de": "schlagen, verquirlen"}, {"id": "sn83", "es": "rebanar", "de": "in Scheiben schneiden"}, {"id": "sn84", "es": "rallar", "de": "reiben, raspeln"}, {"id": "sn85", "es": "cortar en juliana", "de": "in feine Streifen schneiden"}, {"id": "sn86", "es": "cortar en dados", "de": "würfeln"}]}, {"name": "Schulsachen", "items": [{"id": "sn87", "es": "el libro", "de": "Buch"}, {"id": "sn88", "es": "el cuaderno", "de": "Heft"}, {"id": "sn89", "es": "el lápiz", "de": "Bleistift"}, {"id": "sn90", "es": "el lapicero / el bolígrafo", "de": "Kugelschreiber"}, {"id": "sn91", "es": "la mochila", "de": "Rucksack"}, {"id": "sn92", "es": "la regla", "de": "Lineal"}, {"id": "sn93", "es": "el borrador", "de": "Radiergummi"}, {"id": "sn94", "es": "las tijeras", "de": "Schere"}]}];
+const SNAP_IMG = {};   /* Bilder kommen später: id -> data-URL */
+const SNBY = Object.fromEntries(SNAP.flatMap((s,si)=>s.items.map(it=>[it.id,Object.assign({set:si},it)])));
+const snC = id => (state.snap||(state.snap={}))[id];
+const snDue = id => { const c=snC(id); return !!c && c.d<=Date.now(); };
+function snStats(s){ let safe=0,learn=0,due=0,nw=0; for(const it of s.items){ const c=snC(it.id); if(!c){ nw++; continue; } if(c.b>=SAFE) safe++; else learn++; if(c.d<=Date.now()) due++; } return {safe,learn,due,nw,n:s.items.length}; }
+function snAllDue(){ return Object.keys(SNBY).filter(snDue); }
+function snGrade(id,ok){ const m=state.snap||(state.snap={}); const c=m[id]||{b:0,d:0,r:0,w:0};
+  if(ok){ c.b=Math.min(MAXB,c.b+1); c.d=Date.now()+IV[c.b]; c.r=(c.r||0)+1; } else { c.b=0; c.d=Date.now(); c.w=(c.w||0)+1; }
+  m[id]=c; if(typeof touch==="function") touch("s:"+id); save(); }
+function snImgHTML(it,big){ const src=SNAP_IMG[it.id];
+  return src?`<img class="sn-img${big?" big":""}" src="${src}" alt="">`:`<div class="sn-ph${big?" big":""}" aria-hidden="true"><span>Bild folgt</span><small>${esc(SNAP[SNBY[it.id].set].name)}</small></div>`; }
+let SQ=null;
+function renderSnap(){
+  setTab("i");
+  const due=snAllDue();
+  $("#app").innerHTML=`<p class="muted" style="margin-top:0">Bild ansehen, deutsches Wort lesen, spanisch eintippen – ohne Satz, das Bild ist der Kontext. Snap hat einen eigenen Lernstand mit denselben Stufen wie im Studio, aber getrennt von allem anderen.</p>
+  <section class="due"><div><strong>${due.length?`${due.length} ${due.length===1?"Bild ist":"Bilder sind"} fällig`:"Gerade ist in Snap nichts fällig"}</strong><span class="muted small">Aus allen Snap-Sets, die du schon angefangen hast.</span></div>
+    <button class="btn" id="snDue" ${due.length?"":"disabled"}>Wiederholen</button></section>
+  <div class="packs">${SNAP.map((s,si)=>{ const st=snStats(s), lab=snBtn(st);
+    return `<article class="pack mk sn-set"><span class="pnum pn${si%3}" aria-hidden="true">${si+1}</span>
+      <div class="pbody"><h3>${esc(s.name)}</h3><div class="meta">${st.n} Bilder${st.safe?` · ${st.safe} sicher`:""}${st.due?` · ${st.due} fällig`:""}${!st.nw&&!st.due?` · nichts fällig`:""}</div></div>
+      <div class="sn-thumbs" aria-hidden="true">${s.items.slice(0,4).map(it=>snImgHTML(it,false)).join("")}</div>
+      <div class="bar" aria-hidden="true"><i class="s" style="width:${st.safe/st.n*100}%"></i><i class="l" style="width:${st.learn/st.n*100}%"></i></div>
+      <div class="pmodes"><button class="pmode main sn-go" data-s="${si}" ${lab.dis?"disabled":""}>${lab.t}</button></div></article>`; }).join("")}</div>`;
+  $("#snDue").onclick=()=>snStart(null);
+  document.querySelectorAll(".sn-go").forEach(b=>b.onclick=()=>snStart(+b.dataset.s));
+}
+function snBtn(st){ if(st.nw) return {t:"Starten"}; return st.due?{t:`Wiederholen <span class="pm">${st.due}</span>`}:{t:"Wiederholen",dis:true}; }
+function snStart(si){
+  let q;
+  if(si===null) q=shuffle(snAllDue()).slice(0,15);
+  else { const s=SNAP[si]; q=shuffle(s.items.map(i=>i.id).filter(snDue)).concat(s.items.map(i=>i.id).filter(id=>!snC(id)).slice(0,8)).slice(0,15); }
+  if(!q.length) return;
+  SQ={si,q,pos:0,right:0,cur:null}; view={name:"snapq"}; render();
+}
+function renderSnapQ(){
+  setTab("i");
+  if(!SQ){ view={name:"snap"}; return renderSnap(); }
+  if(SQ.pos>=SQ.q.length) return snDone();
+  document.body.classList.add("pr");
+  const id=SQ.q[SQ.pos], it=SNBY[id], c=snC(id), typing=!!c&&c.b>=1;
+  SQ.cur={id,answered:false,typing};
+  const pct=Math.round(SQ.pos/SQ.q.length*100);
+  $("#app").innerHTML=`<div class="pbar"><button class="icon-btn" id="snquit" aria-label="Runde beenden">✕</button><div class="track"><i style="width:${pct}%"></i></div><span class="small muted">${SQ.pos+1} / ${SQ.q.length}</span></div>
+  <article class="card sn-card">
+    <p class="mode"><span>${typing?"Wie heißt das auf Spanisch?":"Welches spanische Wort passt?"}</span><span class="stage">${meterHTML(c?c.b:-1)} ${c?"Stufe "+c.b:"neu"}</span></p>
+    ${snImgHTML(it,true)}
+    <p class="sn-de">${esc(it.de)}</p>
+    <div id="snwork"></div><div id="snfb"></div>
+  </article>`;
+  $("#snquit").onclick=()=>{ SQ.q=SQ.q.slice(0,SQ.pos); snDone(true); };
+  if(typing){
+    $("#snwork").innerHTML=`<div class="inrow"><input id="snin" lang="es" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Spanisches Wort"><button class="btn" id="snok">Prüfen</button></div>
+      <div class="row"><button class="linkbtn" id="sndunno">Weiß ich nicht</button></div>`;
+    const inp=$("#snin"); setTimeout(()=>inp.focus(),30);
+    $("#snok").onclick=()=>snCheck(false); $("#sndunno").onclick=()=>snCheck(true);
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); if(SQ.cur.answered) snNext(); else snCheck(false); } });
+  } else {
+    const pool=SNAP[it.set].items.filter(x=>x.id!==id), opts=shuffle([it].concat(shuffle(pool).slice(0,3)));
+    $("#snwork").innerHTML=`<div class="opts">${opts.map((o,i)=>`<button class="opt" data-id="${o.id}"><kbd>${i+1}</kbd><span lang="es">${esc(o.es)}</span></button>`).join("")}</div>`;
+    document.querySelectorAll("#snwork .opt").forEach(b=>b.onclick=()=>{ if(SQ.cur.answered) return; const ok=b.dataset.id===id;
+      document.querySelectorAll("#snwork .opt").forEach(x=>{ x.disabled=true; if(x.dataset.id===id) x.classList.add("right"); }); if(!ok) b.classList.add("wrong");
+      snFinish(ok, ok?"Richtig!":"Nicht ganz.", null); });
+  }
+}
+function snCheck(giveUp){
+  if(SQ.cur.answered) return; const it=SNBY[SQ.cur.id], raw=$("#snin").value;
+  if(!giveUp&&!raw.trim()){ $("#snin").focus(); return; }
+  const acc=it.es.split(" / ").flatMap(x=>[norm(x),norm(stripArt(x))]), a=norm(raw);
+  let ok=false,msg="Nicht ganz.";
+  if(!giveUp){ if(acc.includes(a)||acc.includes(norm(stripArt(a)))){ ok=true; msg="Richtig!"; }
+    else if(acc.map(deacc).includes(deacc(a))||acc.map(deacc).includes(deacc(norm(stripArt(a))))){ ok=true; msg="Richtig – achte noch auf die Akzente."; } }
+  $("#snin").readOnly=true; $("#snok").disabled=true; const d=$("#sndunno"); if(d) d.remove();
+  snFinish(ok,msg,!giveUp&&!ok?raw.trim():null);
+}
+function snFinish(ok,msg,typed){
+  const it=SNBY[SQ.cur.id]; SQ.cur.answered=true; snGrade(it.id,ok); sfx(ok?"good":"bad"); if(ok) SQ.right++;
+  const c=snC(it.id), d=typed?diffHTML(typed,it.es.split(" / ")[0]):null;
+  $("#snfb").innerHTML=`<div class="fb" aria-live="polite"><p class="verdict ${ok?"ok":"no"}">${esc(msg)}</p>
+    ${d?`<p class="small muted" style="margin:0 0 4px">Deine Antwort: <span lang="es">${d.typed}</span> → richtig: <b lang="es">${d.correct}</b></p>`:""}
+    <p class="vocab"><b lang="es">${esc(it.es)}</b> = ${esc(it.de)}</p>
+    <p class="small muted" style="margin:4px 0 0">${ok?`Jetzt Stufe ${c.b} – nächste Wiederholung ${fmtDue(c.d)}.`:"Zurück auf Stufe 0 – kommt bald wieder."}</p>
+    <div class="row fbrow"><button class="btn" id="snnext">Weiter</button>${canSpeak?`<button class="btn ghost" id="snsay" aria-label="Anhören">🔊</button>`:""}</div></div>`;
+  $("#snnext").onclick=snNext; if(canSpeak) $("#snsay").onclick=()=>speak(it.es.split(" / ")[0]);
+  if(!SQ.cur.typing) setTimeout(()=>{ const n=$("#snnext"); if(n) n.focus(); },20);
+}
+function snNext(){ if(!SQ||!SQ.cur||!SQ.cur.answered) return; SQ.pos++; renderSnapQ(); }
+function snDone(quit){
+  document.body.classList.remove("pr");
+  if(SQ.pos&&!quit) sfx("win");
+  const si=SQ.si, more=si!==null&&(()=>{ const st=snStats(SNAP[si]); return st.nw||st.due; })();
+  $("#app").innerHTML=`<div class="card done"><p class="big">${SQ.pos?"Runde geschafft":"Runde beendet"}</p>
+    <p class="muted">${SQ.pos?`${SQ.right} von ${SQ.pos} richtig.`:"Dein Fortschritt ist gespeichert."}</p>
+    <div class="row" style="justify-content:center">${more?`<button class="btn" id="snagain">Weiter mit diesem Set</button>`:""}<button class="btn ghost" id="snback">Zu Snap</button></div></div>`;
+  if($("#snagain")) $("#snagain").onclick=()=>snStart(si);
+  $("#snback").onclick=()=>{ SQ=null; view={name:"snap"}; render(); };
+}
+document.addEventListener("keydown",e=>{ if(view.name==="snapq"&&SQ&&SQ.cur&&SQ.cur.answered&&e.key==="Enter"&&document.activeElement!==$("#snin")&&document.activeElement!==$("#snnext")){ e.preventDefault(); snNext(); } });
+
 /* ---------- practice ---------- */
 let S=null;
 function startSession(pi, force){
@@ -3177,19 +3292,19 @@ function startSession(pi, force){
   if(pi===null){ q=shuffle(allDue()).slice(0,15); }
   else{
     /* Paket direkt üben: niedrige Stufen zuerst, neue Wörter nach Stufe 0, Stufe 3+ ganz hinten */
-    const p=PACKS[pi], st=b=>shuffle(p.ids.filter(id=>state.cards[id]&&(b<3?state.cards[id].b===b:state.cards[id].b>=3)));
-    const fresh=p.ids.filter(id=>!state.cards[id]).slice(0,8);
-    q=[].concat(st(0),fresh,st(1),st(2),st(3).sort((a,b)=>state.cards[a].b-state.cards[b].b)).slice(0,15);
+    /* Paket: nur fällige Wörter dieses Pakets, dazu – solange es welche gibt – bis zu 8 neue */
+    const p=PACKS[pi], due=shuffle(p.ids.filter(isDue)), fresh=p.ids.filter(id=>!state.cards[id]).slice(0,8);
+    q=due.concat(fresh).slice(0,15);
   }
-  S={pi,q,pos:0,max:q.length,total:q.length,right:0,retries:{},cur:null,cap:pi===null?null:PACK_CAP};
+  S={pi,q,pos:0,max:q.length,total:q.length,right:0,retries:{},cur:null,cap:null};
   view={name:"practice"}; render();
 }
 function renderPractice(){
   setTab("s"); document.body.classList.remove("pr");
   if(!S.q.length){
     $("#app").innerHTML=`<div class="card done"><p class="big">Alles erledigt</p><p class="muted">In diesem Paket ist gerade nichts fällig. Die nächsten Wiederholungen kommen automatisch.</p>
-    <div class="row" style="justify-content:center"><button class="btn" id="force">Trotzdem üben</button><button class="btn ghost" id="back">Zur Übersicht</button></div></div>`;
-    $("#force").onclick=()=>startSession(S.pi,true); $("#back").onclick=()=>{view={name:"home"};render();}; return;
+    <div class="row" style="justify-content:center"><button class="btn ghost" id="back">Zur Übersicht</button></div></div>`;
+    $("#back").onclick=()=>{view={name:"home"};render();}; return;
   }
   if(S.pos>=S.q.length){ return renderDone(); }
   document.body.classList.add("pr");
@@ -3319,8 +3434,8 @@ function renderDone(quit){
   if(S.pos) afterUnit();
   $("#app").innerHTML=`<div class="card done"><p class="big">${S.pos?"Runde geschafft":"Runde beendet"}</p>
    <p class="muted">${S.pos?`${right} richtige Antworten bei ${S.pos} Aufgaben. Falsch beantwortete Wörter kommen bald wieder.`:"Kein Problem – dein Fortschritt ist gespeichert."}</p>
-   <div class="row" style="justify-content:center">${S.pi!==null?`<button class="btn" id="again">Weiter mit diesem Paket</button><button class="btn ghost" id="czgo">Lückentext</button>${PACKS[S.pi].kind!=="r"?`<button class="btn ghost" id="xwgo">Kreuzworträtsel</button>`:""}`:""}<button class="btn ghost" id="back">Zur Übersicht</button></div></div>`;
-  if($("#again")){ const pi=S.pi; $("#again").onclick=()=>startSession(pi); $("#czgo").onclick=()=>startCloze(pi); if($("#xwgo")) $("#xwgo").onclick=()=>startXword(pi); }
+   <div class="row" style="justify-content:center">${S.pi!==null?`${(()=>{ const st=packStats(PACKS[S.pi]); return st.n||st.d; })()?`<button class="btn" id="again">Weiter mit diesem Paket</button>`:""}<button class="btn ghost" id="czgo">Lückentext</button>${PACKS[S.pi].kind!=="r"?`<button class="btn ghost" id="xwgo">Kreuzworträtsel</button>`:""}`:""}<button class="btn ghost" id="back">Zur Übersicht</button></div></div>`;
+  if($("#czgo")){ const pi=S.pi; if($("#again")) $("#again").onclick=()=>startSession(pi); $("#czgo").onclick=()=>startCloze(pi); if($("#xwgo")) $("#xwgo").onclick=()=>startXword(pi); }
   $("#back").onclick=()=>{ view={name:"home"}; render(); };
 }
 document.addEventListener("keydown",e=>{
